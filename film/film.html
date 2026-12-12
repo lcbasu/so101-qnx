@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>so101-qnx film</title>
+<link rel="stylesheet" href="console/console.css">
+<style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url(assets/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; src: url(assets/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url(assets/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url(assets/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url(assets/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+:root { --bg: #E9E6DF; --ink: #16191C; --ink2: #454B52; --ink3: #7B8188; --rule: #D9D4CA; --paper: #F6F4EF; --or: #E4572E;
+  --ok: #2E7A4E; --ok-bg: #E3F1E8; --amb: #A8650E; --amb-bg: #FAEED7; --bad: #B23A2E; --bad-bg: #F8E2DF; --term: #16191C;
+  --sans: "IBM Plex Sans", Helvetica, Arial, sans-serif; --mono: "IBM Plex Mono", Menlo, monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; }
+body { width: 1920px; height: 1080px; overflow: hidden; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+.scene { position: absolute; inset: 0; visibility: hidden; background: var(--bg); }
+.mono { font-family: var(--mono); }
+.abs { position: absolute; }
+/* type */
+.kick { font: 500 30px var(--sans); color: var(--ink2); letter-spacing: 0; }
+.big { font: 600 92px/1.02 var(--sans); letter-spacing: -0.035em; }
+.mid { font: 600 60px/1.08 var(--sans); letter-spacing: -0.03em; }
+.sub { font: 400 34px/1.35 var(--sans); color: var(--ink2); }
+.or { color: var(--or); }
+.chip { display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 999px; background: #fff; border: 1.5px solid var(--rule); font: 500 30px var(--sans); }
+.chip.ok { background: var(--ok-bg); color: var(--ok); border-color: #BFDCC8; }
+.chip.warn { background: var(--amb-bg); color: var(--amb); border-color: #EBD3A6; }
+.chip.bad { background: var(--bad-bg); color: var(--bad); border-color: #EBC0BA; }
+.card { background: #fff; border: 1.5px solid var(--rule); border-radius: 18px; box-shadow: 0 18px 50px rgba(22,25,28,.08); }
+/* hardware slot: a marked placeholder for real Pi 5 + arm footage */
+.slot { border: 3px dashed #B9B2A4; border-radius: 18px; background: repeating-linear-gradient(135deg, #EFECE5 0 18px, #E9E5DC 18px 36px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 12px; color: var(--ink2); padding: 24px; }
+.slot .sid { font: 600 30px var(--mono); color: var(--ink); background: #fff; padding: 6px 16px; border-radius: 10px; border: 1.5px solid var(--rule); }
+.slot .sd { font: 400 26px/1.3 var(--sans); max-width: 92%; }
+.slot .sn { font: 500 22px var(--sans); color: var(--ink3); }
+/* terminal */
+.term { background: var(--term); color: #E8E4DA; border-radius: 16px; font: 400 19px/1.45 var(--mono); overflow: hidden; box-shadow: 0 18px 50px rgba(22,25,28,.18); }
+.term .bar { height: 42px; display: flex; align-items: center; gap: 9px; padding: 0 18px; background: #23272B; font: 500 18px var(--sans); color: #9AA0A6; }
+.term .dot { width: 12px; height: 12px; border-radius: 50%; background: #3A3F45; }
+.term .body { padding: 16px 20px; position: absolute; left: 0; right: 0; bottom: 0; top: 42px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.term .ln { white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
+.term .h { color: #F2B98F; font-weight: 500; }
+.term .b { color: #8FA3B5; }
+.term .p { color: #9BD3A9; }
+/* browser window around the console */
+.win { position: absolute; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 24px 70px rgba(22,25,28,.16); border: 1.5px solid var(--rule); }
+.win .bar { position: absolute; left: 0; right: 0; top: 0; height: 46px; background: #fff; border-bottom: 1.5px solid var(--rule); display: flex; align-items: center; gap: 9px; padding: 0 18px; z-index: 3; }
+.win .bar .dot { width: 12px; height: 12px; border-radius: 50%; background: #DAD5CA; }
+.win .url { margin-left: 18px; background: #F1EEE8; border-radius: 8px; padding: 5px 16px; font: 500 18px var(--sans); color: var(--ink2); }
+.win .view { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; overflow: hidden; background: var(--paper); }
+.con { position: absolute; left: 0; top: 0; width: 1400px; transform-origin: 0 0; }
+.con .dash { min-height: 0; }
+.cover { position: absolute; border-radius: 10px; background: rgba(246,244,239,.86); backdrop-filter: blur(5px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; font: 500 17px/1.35 var(--sans); color: var(--ink2); border: 1.5px dashed #B9B2A4; }
+.cover b { color: var(--ink); font-weight: 600; font-size: 18px; }
+/* labels on top of the console */
+.note { position: absolute; display: flex; gap: 12px; align-items: center; padding: 10px 20px; border-radius: 12px; background: var(--ink); color: #F6F4EF; font: 500 24px var(--sans); box-shadow: 0 10px 30px rgba(22,25,28,.25); white-space: nowrap; }
+.note .k { color: #F2B98F; font-family: var(--mono); font-weight: 500; }
+.ring { position: absolute; border: 4px solid var(--or); border-radius: 14px; box-shadow: 0 0 0 9999px rgba(22,25,28,.0); pointer-events: none; }
+.call { position: absolute; left: 130px; width: 1160px; top: 760px; min-height: 150px; display: flex; gap: 22px; align-items: flex-start; padding: 26px 32px; border-radius: 16px; border: 2px solid; background: #fff; box-shadow: 0 24px 60px rgba(22,25,28,.22); }
+.call b { display: block; font: 600 34px/1.25 var(--sans); color: var(--ink); }
+.call span#c-cb { display: block; font: 400 25px/1.4 var(--sans); color: var(--ink2); margin-top: 8px; }
+.call .tg { flex: none; font: 600 22px var(--sans); padding: 6px 14px; border-radius: 999px; margin-top: 4px; }
+.call.ok { background: var(--ok-bg); border-color: #BFDCC8; } .call.ok .tg { background: #fff; color: var(--ok); }
+.call.warn { background: var(--amb-bg); border-color: #EBD3A6; } .call.warn .tg { background: #fff; color: var(--amb); }
+.call.bad { background: var(--bad-bg); border-color: #EBC0BA; } .call.bad .tg { background: #fff; color: var(--bad); }
+.call.neutral { border-color: var(--rule); } .call.neutral .tg { background: #ECE9E2; color: var(--ink2); }
+/* lists */
+.row { display: flex; gap: 18px; align-items: flex-start; font: 400 30px/1.35 var(--sans); padding: 16px 0; border-top: 1.5px solid var(--rule); }
+.row:first-child { border-top: 0; }
+.row .ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.row .ic.ok { background: var(--ok-bg); color: var(--ok); }
+.row .ic.sim { background: var(--amb-bg); color: var(--amb); }
+.row small { display: block; font: 400 22px var(--mono); color: var(--ink3); margin-top: 2px; }
+.tree { font: 400 30px/1.5 var(--mono); }
+.tree .d { color: var(--ink); font-weight: 500; }
+.tree .f { color: var(--ink2); }
+.tree .x { color: var(--or); }
+.src { font: 400 22px var(--sans); color: var(--ink3); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- hook -->
+  <section class="scene" id="s-hook">
+    <svg id="hk-arm" class="abs" style="left:980px;top:110px" width="840" height="840" viewBox="0 0 400 400"></svg>
+    <div class="abs" style="left:150px;top:300px;width:860px">
+      <div class="kick" id="hk-k">The open-source arm</div>
+      <div class="big" id="hk-t" style="margin-top:18px">SO-101</div>
+      <div class="sub" id="hk-s" style="margin-top:26px;width:760px">Built by the LeRobot community.<br>Trained with AI.</div>
+    </div>
+    <div class="abs src" id="hk-src" style="left:1060px;top:960px">Side view drawn by the so101-qnx console, from recorded joint angles</div>
+  </section>
+
+  <!-- problem -->
+  <section class="scene" id="s-problem">
+    <div class="abs" style="left:150px;top:150px;width:1620px">
+      <div class="mid" id="pr-t">Today, the motors answer to a script.</div>
+    </div>
+    <div class="abs card" id="pr-a" style="left:150px;top:370px;width:500px;height:400px;padding:40px">
+      <div class="kick">On a laptop</div>
+      <div class="mono" style="font-size:40px;margin-top:30px;font-weight:500">teleop.py</div>
+      <div class="sub" style="margin-top:20px;font-size:28px">sends every goal to the servos</div>
+    </div>
+    <div class="abs card" id="pr-b" style="left:710px;top:370px;width:500px;height:400px;padding:40px;background:var(--bad-bg);border-color:#EBC0BA">
+      <div class="kick" style="color:var(--bad)">It crashes</div>
+      <svg width="120" height="120" viewBox="0 0 24 24" style="margin-top:30px"><path d="M7 7l10 10M17 7L7 17" stroke="#B23A2E" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="abs card" id="pr-c" style="left:1270px;top:370px;width:500px;height:400px;padding:40px">
+      <div class="kick">The arm</div>
+      <div class="mid" style="margin-top:30px;font-size:54px">Nothing is in charge.</div>
+    </div>
+  </section>
+
+  <!-- qnx -->
+  <section class="scene" id="s-qnx">
+    <div class="abs" style="left:150px;top:170px;width:820px">
+      <div class="big" id="qx-n" style="font-size:180px;letter-spacing:-0.05em">275M<span class="or">+</span></div>
+      <div class="sub" id="qx-l" style="margin-top:10px;font-size:40px;color:var(--ink)">vehicles on the road run QNX software</div>
+      <div class="src" id="qx-src" style="margin-top:22px">Source: QNX press release, 16 Dec 2025, figure from Counterpoint Research</div>
+      <div class="chip" id="qx-chip" style="margin-top:70px">so101-qnx: a QNX 8.0 driver for the arm's servos</div>
+    </div>
+    <div class="abs card" id="qx-tree" style="left:1050px;top:150px;width:720px;height:620px;padding:36px 44px">
+      <div class="tree">
+        <div class="d">/dev/so101/</div>
+        <div class="d" style="padding-left:40px">elbow_flex/</div>
+        <div class="f" style="padding-left:80px"><span class="x">goal</span> &nbsp;position &nbsp;load</div>
+        <div class="f" style="padding-left:80px">temp &nbsp;limits &nbsp;torque &nbsp;id</div>
+        <div class="d" style="padding-left:40px">shoulder_pan/ &nbsp;shoulder_lift/</div>
+        <div class="d" style="padding-left:40px">wrist_flex/ &nbsp;wrist_roll/ &nbsp;gripper/</div>
+        <div class="f" style="padding-left:40px">status &nbsp;timing &nbsp;events &nbsp;clients</div>
+      </div>
+      <div class="src" style="margin-top:26px">The file layout in bridge/so101_bridge/contract.py and src/devs-scsbus/resmgr.c</div>
+    </div>
+    <div class="abs slot" id="qx-slot" style="left:1050px;top:800px;width:720px;height:200px;flex-direction:row;gap:22px">
+      <span class="sid">HW-1</span><span class="sd" style="text-align:left;font-size:24px">Pi 5 boots QNX 8.0 · <span class="mono">ls /dev/so101</span><br><span class="sn">real footage drops in here</span></span>
+    </div>
+  </section>
+
+  <!-- sim note -->
+  <section class="scene" id="s-sim">
+    <div class="abs" style="left:150px;top:110px">
+      <div class="chip warn" id="sm-chip">This cut runs a simulated arm</div>
+    </div>
+    <div class="abs card" id="sm-real" style="left:150px;top:230px;width:790px;height:500px;padding:30px 40px">
+      <div class="kick" style="color:var(--ok);margin-bottom:6px">Real</div>
+      <div class="row"><span class="ic ok"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span><span>The console, frame for frame<small>scsbus-bridge · /api/stream, recorded</small></span></div>
+      <div class="row"><span class="ic ok"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span><span>Feetech SDK packets over TCP<small>bridge/examples/drive_sim.py</small></span></div>
+      <div class="row"><span class="ic ok"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span><span>Limits, refusals, faults, restarts, rest<small>the console's six states</small></span></div>
+    </div>
+    <div class="abs card" id="sm-sim" style="left:980px;top:230px;width:790px;height:500px;padding:30px 40px">
+      <div class="kick" style="color:var(--amb);margin-bottom:6px">Simulated, on a laptop</div>
+      <div class="row"><span class="ic sim"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></span><span>The arm and its six servos<small>bridge/so101_bridge/sim.py</small></span></div>
+      <div class="row"><span class="ic sim"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></span><span>The driver restart and the silent servo<small>kill -USR1 · kill -USR2</small></span></div>
+      <div class="row"><span class="ic sim"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></span><span>Every timing number<small>not a QNX measurement</small></span></div>
+    </div>
+    <div class="abs" id="sm-slots" style="left:150px;top:780px;width:1620px;height:200px;display:flex;gap:24px">
+      <div class="slot" style="flex:1"><span class="sid">HW-1</span><span class="sn">Pi 5 boots QNX</span></div>
+      <div class="slot" style="flex:1"><span class="sid">HW-2</span><span class="sn">arm follows LeRobot</span></div>
+      <div class="slot" style="flex:1"><span class="sid">HW-3</span><span class="sn">driver killed mid-motion</span></div>
+      <div class="slot" style="flex:1"><span class="sid">HW-4</span><span class="sn">arm eases to rest</span></div>
+    </div>
+  </section>
+
+  <!-- the console, live through rest -->
+  <section class="scene" id="s-con">
+    <div class="win" id="c-win" style="left:90px;top:96px;width:1240px;height:888px">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:8101 · so101 console</span></div>
+      <div class="view" id="c-view">
+        <div class="con" id="con"><!--CONSOLE--></div>
+      </div>
+    </div>
+    <div class="term abs" id="c-term" style="left:1370px;top:96px;width:460px;height:560px">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:10px">LeRobot's SDK → bridge</span></div>
+      <div class="body" id="c-lines"></div>
+    </div>
+    <div class="abs slot" id="c-slot" style="left:1370px;top:684px;width:460px;height:300px">
+      <span class="sid" id="c-sid">HW-2</span><span class="sd" id="c-sd">The real arm, following LeRobot</span><span class="sn">real footage drops in here</span>
+    </div>
+    <div class="call" id="c-call"><span class="tg" id="c-ctag"></span><div><b id="c-ct"></b><span id="c-cb"></span></div></div>
+    <div class="note" id="c-note" style="left:90px;top:26px"><span class="k">simulated arm</span><span>real console · real Feetech SDK packets</span></div>
+    <div class="note" id="c-slow" style="left:930px;top:26px;background:var(--amb)"><span>slowed down 6×</span></div>
+  </section>
+
+  <!-- trust -->
+  <section class="scene" id="s-trust">
+    <div class="abs" style="left:150px;top:120px"><div class="mid" id="tr-t">Checked on every change</div></div>
+    <div class="abs card" id="tr-a" style="left:150px;top:290px;width:510px;height:520px;padding:40px">
+      <div class="big" style="font-size:120px">50</div>
+      <div class="sub" style="color:var(--ink);font-size:32px">kills mid-motion in one restart test</div>
+      <div class="src mono" style="margin-top:28px;font-size:20px">test/test_restart.c · #define KILLS 50</div>
+    </div>
+    <div class="abs card" id="tr-b" style="left:705px;top:290px;width:510px;height:520px;padding:40px">
+      <div class="big" style="font-size:72px;line-height:1.1">ASan<br>+ UBSan</div>
+      <div class="sub" style="color:var(--ink);font-size:32px;margin-top:20px">the same tests under sanitizers; gcc, clang, macOS</div>
+      <div class="src mono" style="margin-top:28px;font-size:20px">.github/workflows/ci.yml · make sanitize</div>
+    </div>
+    <div class="abs card" id="tr-c" style="left:1260px;top:290px;width:510px;height:520px;padding:40px">
+      <div class="big" style="font-size:72px;line-height:1.1">VERIFY<span class="or">.md</span></div>
+      <div class="sub" style="color:var(--ink);font-size:32px;margin-top:20px">every QNX fact still to check on the Pi, in order</div>
+      <div class="src mono" style="margin-top:28px;font-size:20px">10 steps for the first boot</div>
+    </div>
+    <div class="abs src" id="tr-n" style="left:150px;top:860px;font-size:26px">The QNX glue is type-checked in CI; it has not yet been built with qcc or run on a Pi 5.</div>
+  </section>
+
+  <!-- close -->
+  <section class="scene" id="s-close">
+    <div class="abs" style="left:0;right:0;top:250px;text-align:center">
+      <div id="cl-mark" style="display:inline-flex;align-items:center;gap:26px;font:600 110px var(--sans);letter-spacing:-0.03em">
+        <svg width="120" height="120" viewBox="0 0 24 24"><path d="M4 20.5h16" stroke="#16191C" stroke-width="1.8" stroke-linecap="round"/><path d="M8 18 L10.5 7.5 L19 10.5" stroke="#E4572E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="10.5" cy="7.5" r="1.7" fill="#F6F4EF" stroke="#16191C" stroke-width="1.3"/><circle cx="8" cy="18" r="1.7" fill="#F6F4EF" stroke="#16191C" stroke-width="1.3"/></svg>
+        <span>so101<span class="or">-</span>qnx</span>
+      </div>
+      <div class="sub" id="cl-line" style="margin-top:26px;font-size:44px;color:var(--ink)">Your SO-101 robot arm, now on QNX.</div>
+      <div id="cl-cta" style="margin-top:60px;display:flex;gap:24px;justify-content:center">
+        <span class="chip" style="font-family:var(--mono)">github.com/lcbasu/so101-qnx</span>
+        <span class="chip">10-step codelab · write your own QNX driver</span>
+      </div>
+      <div id="cl-small" style="margin-top:44px;display:flex;gap:24px;justify-content:center">
+        <span class="chip warn">Real Pi 5 + arm cut: coming soon</span>
+        <span class="chip">Open source · MIT or Apache-2.0</span>
+      </div>
+    </div>
+    <div class="abs src" style="left:0;right:0;bottom:56px;text-align:center">QNX Global Hackathon 2026 · Low-level Software · Not affiliated with QNX or Hugging Face</div>
+  </section>
+
+</div>
+<script src="console/console-dom.js"></script>
+<script src="console/console.js"></script>
+<script src="capture/session.js"></script>
+<script src="vo/durations.js"></script>
+<script src="vo/words.js"></script>
+<script src="film.js"></script>
+</body>
+</html>

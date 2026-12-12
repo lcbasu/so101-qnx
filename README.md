@@ -8,6 +8,16 @@ LeRobot drives it unchanged.
 [![ci](https://github.com/lcbasu/so101-qnx/actions/workflows/ci.yml/badge.svg)](https://github.com/lcbasu/so101-qnx/actions/workflows/ci.yml)
 Codelab: [codelab/](codelab/README.md) · Built for: QNX Global Hackathon 2026, Low-level Software
 
+## Demo
+
+[![so101-qnx demo: kill the driver, the arm holds](docs/demo-thumbnail.jpg)](https://github.com/lcbasu/so101-qnx/releases/latest/download/so101-qnx-demo-1080p.mp4)
+
+*Video link added at release* (GitHub Release asset `so101-qnx-demo-1080p.mp4`, or a YouTube link).
+About two minutes. This cut drives the **simulated arm** (`scsbus-bridge --sim` with
+`bridge/examples/drive_sim.py`): the console and the Feetech SDK packets are real, the arm, its
+faults and every timing number are simulated. Real Raspberry Pi 5 + arm footage goes into the
+marked slots HW-1 to HW-4 when the hardware arrives. The film's source is in [film/](film/).
+
 ---
 
 Hobby robot arms learn from AI models now. The program that talks to the

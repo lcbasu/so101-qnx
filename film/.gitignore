@@ -1,0 +1,10 @@
+# rendered media, audio and generated files: rebuilt by ./build.sh
+out/
+vo/
+vo11/
+stills/
+node_modules
+capture/session.js
+*.mp4
+*.wav
+*.mp3
