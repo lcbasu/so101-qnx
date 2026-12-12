@@ -219,15 +219,16 @@ class RegisterFile:
         self.write(register.address, encode_value(register, value))
 
     def read(self, address: int, length: int) -> bytes:
-        end = _checked_end(address, length)
+        end = checked_end(address, length)
         return bytes(self._mem[address:end])
 
     def write(self, address: int, data: bytes) -> None:
-        end = _checked_end(address, len(data))
+        end = checked_end(address, len(data))
         self._mem[address:end] = data
 
 
-def _checked_end(address: int, length: int) -> int:
+def checked_end(address: int, length: int) -> int:
+    """End of a byte range inside the table; raises ProtocolError when it falls outside."""
     end = address + length
     if length < 1 or address < 0 or end > TABLE_SIZE:
         raise ProtocolError(f"bytes {address}..{end - 1} are outside the {TABLE_SIZE}-byte table")
