@@ -7,6 +7,7 @@
  */
 #include "driver.h"
 
+#include "so101_cycle.h"
 #include "so101_time.h"
 
 #include <errno.h>
@@ -20,16 +21,6 @@
 #define PULSE_STOP (_PULSE_CODE_MINAVAIL + 1)
 #define MODEL_NAME_MAX 16
 #define VOLT_DIV 10
-
-static void decode_feedback(const uint8_t *fb, struct so101_obs *obs, int j)
-{
-	obs->ok[j] = true;
-	obs->pos[j] = scs_decode_sm(scs_get_u16(&fb[0]), SCS_POSITION_SIGN_BIT);
-	obs->load[j] = scs_decode_sm(scs_get_u16(&fb[4]),
-				     SCS_LOAD_DIRECTION_BIT);
-	obs->volt[j] = fb[6];
-	obs->temp[j] = fb[7];
-}
 
 static void model_name(uint16_t model, char *out, size_t cap)
 {
@@ -65,7 +56,7 @@ int drv_scan(struct so101_drv *d, struct so101_obs *present,
 				id, so101_joints[j].name, id);
 			continue;
 		}
-		decode_feedback(fb, present, j);
+		so101_decode_feedback(fb, present, j);
 		torque_on[j] = torque != 0;
 		model_name(model, mname, sizeof mname);
 		drv_log(d, DRV_LOG_ONLY, "%4u %-13s %-7s %u.%02u %4d %2d.%dV %3dC",
@@ -139,28 +130,6 @@ static void log_cycle_events(struct so101_drv *d, const struct so101_cmd *cmd,
 	}
 }
 
-static void send_goals(struct so101_drv *d, const struct so101_cmd *cmd,
-		       const uint8_t *ids_now)
-{
-	uint8_t ids[SO101_NJOINT], data[SO101_NJOINT * SCS_COMMAND_LEN];
-	size_t n = 0;
-
-	for (int j = 0; j < SO101_NJOINT; j++) {
-		uint8_t *p = &data[n * SCS_COMMAND_LEN];
-		if (!cmd->write[j])
-			continue;
-		ids[n] = ids_now[j];
-		scs_put_u16(&p[0], scs_encode_sm(cmd->goal[j],
-						 SCS_POSITION_SIGN_BIT));
-		scs_put_u16(&p[2], 0); /* goal time: unused, speed governs */
-		scs_put_u16(&p[4], cmd->speed[j]);
-		n++;
-	}
-	if (n > 0)
-		(void)scs_bus_sync_write(&d->bus, ids, n, SCS_COMMAND_ADDR, data,
-					 SCS_COMMAND_LEN);
-}
-
 /* ID change: unlock EEPROM, write the id, verify, lock again. */
 static int do_set_id(struct so101_drv *d, int j, uint8_t new_id)
 {
@@ -196,6 +165,11 @@ static void run_eeprom(struct so101_drv *d, const struct drv_eeprom_req *req)
 		result == EOK ? "done" : "failed, id unchanged");
 }
 
+static uint64_t mono_us(void)
+{
+	return so101_mono_us();
+}
+
 static void run_cycle(struct so101_drv *d, uint64_t now_us, int64_t err_ns)
 {
 	struct so101_plan plan;
@@ -203,45 +177,20 @@ static void run_cycle(struct so101_drv *d, uint64_t now_us, int64_t err_ns)
 	struct so101_cmd cmd;
 	struct so101_state st;
 	struct drv_eeprom_req req = { 0 };
-	uint8_t ids[SO101_NJOINT], ids_now[SO101_NJOINT];
-	uint8_t fb[SO101_NJOINT * SCS_FEEDBACK_LEN];
-	int res[SO101_NJOINT], map[SO101_NJOINT];
-	uint32_t fault_mask;
-	uint64_t t0, rtt;
-	size_t n = 0;
+	uint8_t ids[SO101_NJOINT];
+	uint32_t fault_mask, rtt;
 
-	memset(&obs, 0, sizeof obs);
 	drv_trace(TRACE_CYCLE_START, (uint32_t)d->ctl.seq, (uint32_t)err_ns);
 	pthread_mutex_lock(&d->lock);
 	so101_ctl_plan(&d->ctl, now_us, &plan);
-	memcpy(ids_now, d->ids, sizeof ids_now);
+	memcpy(ids, d->ids, sizeof ids);
 	pthread_mutex_unlock(&d->lock);
 
-	for (int j = 0; j < SO101_NJOINT; j++) {
-		if (!plan.read[j])
-			continue;
-		ids[n] = ids_now[j];
-		map[n] = j;
-		n++;
-	}
-	t0 = so101_mono_us();
-	if (n > 0)
-		(void)scs_bus_sync_read(&d->bus, ids, n, SCS_FEEDBACK_ADDR,
-					SCS_FEEDBACK_LEN, fb, res);
-	rtt = so101_mono_us() - t0;
-	for (size_t i = 0; i < n; i++)
-		if (res[i] == SCS_OK)
-			decode_feedback(&fb[i * SCS_FEEDBACK_LEN], &obs, map[i]);
-	if (plan.probe >= 0) {
-		uint8_t one[SCS_FEEDBACK_LEN];
-		if (scs_bus_read(&d->bus, ids_now[plan.probe], SCS_FEEDBACK_ADDR,
-				 one, sizeof one, NULL) == SCS_OK)
-			decode_feedback(one, &obs, plan.probe);
-	}
+	rtt = so101_cycle_read(&d->bus, ids, &plan, &obs, mono_us);
 
 	pthread_mutex_lock(&d->lock);
 	so101_ctl_step(&d->ctl, &obs, now_us, &cmd);
-	so101_stats_add(&d->stats, err_ns, (uint32_t)rtt);
+	so101_stats_add(&d->stats, err_ns, rtt);
 	d->bus_count = d->bus.count;
 	so101_ctl_snapshot(&d->ctl, (uint32_t)d->pid, so101_mono_ns(), &st);
 	fault_mask = so101_ctl_fault_mask(&d->ctl);
@@ -251,20 +200,12 @@ static void run_cycle(struct so101_drv *d, uint64_t now_us, int64_t err_ns)
 	}
 	pthread_mutex_unlock(&d->lock);
 
-	/* Goals first, then torque: a joint being energised must already
-	 * hold its present position in the goal register. */
-	if (cmd.send)
-		send_goals(d, &cmd, ids_now);
-	for (int j = 0; j < SO101_NJOINT; j++)
-		if (cmd.set_torque[j])
-			(void)scs_bus_write_u8(&d->bus, ids_now[j],
-					       SCS_REG_TORQUE_ENABLE,
-					       cmd.torque[j] ? 1 : 0);
+	so101_cycle_write(&d->bus, ids, &cmd);
 	drv_shm_save(d, &st);
-	log_cycle_events(d, &cmd, fault_mask, ids_now);
+	log_cycle_events(d, &cmd, fault_mask, ids);
 	if (req.pending)
 		run_eeprom(d, &req);
-	drv_trace(TRACE_CYCLE_END, (uint32_t)st.seq, (uint32_t)rtt);
+	drv_trace(TRACE_CYCLE_END, (uint32_t)st.seq, rtt);
 }
 
 static void *loop_main(void *arg)
