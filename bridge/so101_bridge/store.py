@@ -75,6 +75,8 @@ class GoalWriter(Protocol):
 class JointStore(Protocol):
     """The /dev/so101 contract as the bridge uses it. Every call may raise StoreError."""
 
+    root: str
+
     def path(self, joint: str, leaf: str) -> str: ...
 
     def read_position(self, joint: str) -> int: ...
