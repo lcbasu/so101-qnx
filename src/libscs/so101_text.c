@@ -348,8 +348,8 @@ static const char *parse_timing_line(const char *s, const char *end,
 			continue;
 		if (!so101_parse_i32(val, vlen, &iv) || iv < 0)
 			return "a timing count is not a whole number";
-		*(uint32_t *)((char *)t + timing_u32_keys[k].offset) =
-			(uint32_t)iv;
+		uint32_t u = (uint32_t)iv;
+		memcpy((char *)t + timing_u32_keys[k].offset, &u, sizeof u);
 		return NULL;
 	}
 	for (size_t k = 0; k < sizeof timing_f64_keys / sizeof timing_f64_keys[0];
@@ -358,7 +358,7 @@ static const char *parse_timing_line(const char *s, const char *end,
 			continue;
 		if (!parse_decimal(val, vlen, &dv))
 			return "a timing value is not a decimal number";
-		*(double *)((char *)t + timing_f64_keys[k].offset) = dv;
+		memcpy((char *)t + timing_f64_keys[k].offset, &dv, sizeof dv);
 		return NULL;
 	}
 	return NULL; /* unknown key, or the fixed hist_lo_us/hist_bin_us */

@@ -137,31 +137,33 @@ static int transact(struct scs_bus *bus, const uint8_t *req, size_t reqlen,
 int scs_bus_ping(struct scs_bus *bus, uint8_t id, uint8_t *servo_err)
 {
 	uint8_t req[SCS_OVERHEAD];
+	size_t n;
 	if (id > SCS_MAX_ID)
 		return SCS_E_ARG;
-	return transact(bus, req, scs_build_ping(req, sizeof req, id), id, 0,
-			NULL, servo_err);
+	n = scs_build_ping(req, sizeof req, id);
+	return transact(bus, req, n, id, 0, NULL, servo_err);
 }
 
 int scs_bus_read(struct scs_bus *bus, uint8_t id, uint8_t addr, uint8_t *data,
 		 uint8_t len, uint8_t *servo_err)
 {
 	uint8_t req[SCS_OVERHEAD + 2];
+	size_t n;
 	if (id > SCS_MAX_ID || !data || len == 0)
 		return SCS_E_ARG;
-	return transact(bus, req, scs_build_read(req, sizeof req, id, addr, len),
-			id, len, data, servo_err);
+	n = scs_build_read(req, sizeof req, id, addr, len);
+	return transact(bus, req, n, id, len, data, servo_err);
 }
 
 int scs_bus_write(struct scs_bus *bus, uint8_t id, uint8_t addr,
 		  const uint8_t *data, uint8_t len, uint8_t *servo_err)
 {
 	uint8_t req[SCS_MAX_PACKET];
+	size_t n;
 	if (id > SCS_MAX_ID || !data || len == 0)
 		return SCS_E_ARG;
-	return transact(bus, req,
-			scs_build_write(req, sizeof req, id, addr, data, len),
-			id, 0, NULL, servo_err);
+	n = scs_build_write(req, sizeof req, id, addr, data, len);
+	return transact(bus, req, n, id, 0, NULL, servo_err);
 }
 
 int scs_bus_read_u16(struct scs_bus *bus, uint8_t id, uint8_t addr,
