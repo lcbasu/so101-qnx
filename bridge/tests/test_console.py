@@ -202,6 +202,19 @@ def test_screen_21_recovered_reports_the_gap_the_bridge_measured(rig):
     )
 
 
+def test_screen_21_uses_the_drivers_own_restart_time_when_the_poller_missed_the_gap(rig):
+    """Regression: a stalled poller never saw /dev/so101 vanish and claimed the driver came back
+    "within one 10 ms sample" right after the driver itself logged 290 ms."""
+    rig.sample()
+    rig.sim.restart_driver(down_ms=290)
+    rig.clock.advance(300)  # the poller is stalled for the whole outage
+    rig.sample()
+    view = rig.view()
+    assert view["screen"] == "recovered"
+    assert view["banner"]["title"].startswith("Driver back in 290 ms.")  # the driver's own "attached in" figure
+    assert "within one" not in view["banner"]["title"]
+
+
 def test_screen_21_gives_way_to_live_after_the_hold(rig):
     rig.sample()
     rig.sim.restart_driver(down_ms=290)

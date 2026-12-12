@@ -34,6 +34,7 @@ HOLDING = "Other joints are holding; new goals are paused."
 RIGHTS_LABEL = {"goals": "goals only", "all": "all", "read": "read only"}
 _EVENT_TONES = {"start": "ok", "exit": "warn", "bus": "bad", "refused": "bad"}
 _JUMP = re.compile(r"max delta (\d+) ticks")
+_ATTACHED = re.compile(r"attached in (\d+) ms")
 _RESUME_SEQ = re.compile(r"\bseq (\d+)")
 
 StructTime = Callable[[float], time.struct_time]
@@ -196,7 +197,11 @@ def _restart_banner(screen: Screen, mono_ms: float, to_struct: StructTime) -> di
 
 def _recovered_banner(screen: Screen, events: tuple[Event, ...]) -> dict[str, str]:
     start = _latest_start(events)
-    if screen.gap_ms is None:
+    attached = None if start is None else _ATTACHED.search(start.text)
+    if screen.gap_ms is None and attached is not None:
+        # The console missed the gap (e.g. its poller stalled); the driver's own start event knows.
+        back = f"Driver back in {attached.group(1)} ms."
+    elif screen.gap_ms is None:
         back = f"Driver back (it restarted within one {FAST_PERIOD_MS:g} ms sample)."
     else:
         back = f"Driver back in {screen.gap_ms} ms."
