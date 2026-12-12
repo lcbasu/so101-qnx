@@ -44,6 +44,8 @@ US_PER_MS = 1000
 RETRY_MS = 100.0  # the driver's retry period for a silent servo
 REST_RAMP_MS = 1500.0
 RESTART_DOWN_MS = 290.0
+RESUME_WINDOW_MS = 1000.0  # the driver resumes saved targets younger than this
+REST_ARRIVED_TICKS = 1.0
 RESTART_PID_STEP = 8194
 FIRST_PID = 319510
 STATE_AGE_MS = 4
@@ -167,6 +169,8 @@ class SimJointStore:
         self._paused_goals: dict[str, int] = {}
         self._down_until_ms: float | None = None
         self._down_since_ms = now
+        self._resume_goals: dict[str, int] = {}
+        self._seq_base = 0
         self._generation = 0
         self._writers: list[_SimGoalWriter] = []
         self._ramp: _Ramp | None = None
@@ -202,14 +206,25 @@ class SimJointStore:
                 self._paused_goals.clear()
 
     def restart_driver(self, down_ms: float = RESTART_DOWN_MS) -> None:
-        """The driver dies: files vanish for ``down_ms``, then a new pid attaches."""
+        """The driver dies: files vanish for ``down_ms``, then a new pid attaches.
+
+        The real driver feeds each servo a speed-limited setpoint a cycle ahead of where it
+        is, so when it dies every servo holds within a few ticks of its present position.
+        The new driver reads where they are, then resumes the saved targets.
+        """
         with self._lock:
             now = self._advance()
+            self._seq_base = self._seq(now) + 1
             self._down_since_ms = now
             self._down_until_ms = now + down_ms
             self._generation += 1
             self._writers.clear()
             self._ramp = None
+            self._resume_goals = {}
+            for name, state in self._joints.items():
+                self._resume_goals[name] = state.goal
+                state.goal = round(state.position)
+                state.velocity = 0.0
 
     def path(self, joint: str, leaf: str) -> str:
         return f"{self.root}/{joint}/{leaf}"
@@ -245,7 +260,7 @@ class SimJointStore:
                 crc_err=0,
                 timeouts=int(self._fault_ms // RETRY_MS),
                 clients=len(self._writers),
-                seq=up_ms * US_PER_MS // CYCLE_US,
+                seq=self._seq(now),
                 mode=mode,
                 pid=self._pid,
                 up_ms=up_ms,
@@ -338,6 +353,9 @@ class SimJointStore:
             text = f"{BRIDGE_NAME} closed (pid {self._bridge_pid}) · ramp to rest 1500 ms"
             self._add_event(now, "client", text)
 
+    def _seq(self, now: float) -> int:
+        return self._seq_base + round(now - self._started_ms) * US_PER_MS // CYCLE_US
+
     def _joint_name(self, servo_id: int) -> str:
         joint = JOINT_BY_ID.get(servo_id)
         if joint is None:
@@ -390,17 +408,22 @@ class SimJointStore:
         if self._down_until_ms is None or at_ms < self._down_until_ms:
             return
         down_ms = round(at_ms - self._down_since_ms)
+        resume = down_ms < RESUME_WINDOW_MS
         self._down_until_ms = None
         self._pid += RESTART_PID_STEP
         self._started_ms = at_ms
         self._mode = "live"
         self._events.clear()
-        for state in self._joints.values():
-            state.goal = round(state.position)
+        for name, state in self._joints.items():
+            state.goal = round(state.position)  # goal := present: the first command
             state.torque = True
+            if resume and name in self._resume_goals:
+                state.goal = self._resume_goals[name]  # then carry on, speed-limited
+        self._resume_goals = {}
+        where = f"resumed at seq {self._seq_base}" if resume else "holding (state too old)"
         text = (
             f"devs-scsbus pid {self._pid} restored state age {STATE_AGE_MS} ms, "
-            f"goal := present, max delta 0 ticks, attached in {down_ms} ms"
+            f"goal := present, max delta 0 ticks, attached in {down_ms} ms; {where}"
         )
         self._add_event(at_ms, "start", text)
 
@@ -414,6 +437,12 @@ class SimJointStore:
             state.goal = round(start + (REST_POSE[name] - start) * fraction)
         if fraction < 1.0:
             return
+        if any(
+            abs(state.position - state.goal) > REST_ARRIVED_TICKS
+            for state in self._joints.values()
+            if state.torque
+        ):
+            return  # like the driver: rest is reached when the arm is there, not the clock
         self._ramp = None
         self._mode = "rest"
         for name, state in self._joints.items():

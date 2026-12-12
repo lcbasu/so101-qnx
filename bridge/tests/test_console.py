@@ -189,7 +189,7 @@ def test_screen_21_recovered_reports_the_gap_the_bridge_measured(rig):
         "title": "Driver back in 280 ms. Largest joint jump: 0 ticks.",
         "body": (
             "New driver read every servo before writing anything, then resumed from where "
-            "it was held."
+            "it was held (seq 1)."
         ),
     }
     gap = view["elbow"]["gaps"][0]

@@ -94,6 +94,38 @@ def test_driver_restart_vanishes_then_returns_with_a_new_pid(sim, clock):
     assert len(events) == 1
     assert events[0].kind == "start"
     assert "goal := present, max delta 0 ticks, attached in 290 ms" in events[0].text
+    assert "resumed at seq" in events[0].text
+
+
+def test_restart_mid_motion_holds_then_resumes_without_a_jump(sim, clock):
+    """Regression: the simulated servos kept chasing the client's far target while the
+    driver was down, then braked and overshot ~270 ticks after the restart."""
+    sim.open_goals().write("elbow_flex", 1300)
+    clock.advance(600)  # cruising at full speed
+    at_kill = sim.read_position("elbow_flex")
+    assert 1300 < at_kill < 1800
+    sim.restart_driver(down_ms=290)
+    clock.advance(290)
+    assert abs(sim.read_position("elbow_flex") - at_kill) <= 1
+    last = at_kill
+    for _ in range(100):  # 1 s at 10 ms: the resumed motion never steps more than speed allows
+        clock.advance(10)
+        now = sim.read_position("elbow_flex")
+        assert abs(now - last) <= 1800 * 0.01 + 1
+        assert now <= last or abs(now - 1300) <= 1  # no overshoot back up
+        last = now
+    assert sim.read_position("elbow_flex") == 1300
+
+
+def test_restart_after_a_long_outage_holds_still(sim, clock):
+    sim.open_goals().write("elbow_flex", 1300)
+    clock.advance(300)
+    sim.restart_driver(down_ms=1500)
+    clock.advance(1500)
+    held = sim.read_position("elbow_flex")
+    clock.advance(1000)
+    assert sim.read_position("elbow_flex") == held
+    assert "holding (state too old)" in sim.read_events()[-1].text
 
 
 def test_old_writer_stays_dead_after_restart_and_a_new_one_works(sim, clock):
@@ -121,6 +153,8 @@ def test_last_writer_closing_ramps_to_rest_then_drops_torque(sim, clock):
     for joint in JOINTS:
         reading = sim.read_joint(joint.name)
         assert reading.goal == REST_POSE[joint.name]
+        # Regression: torque used to drop on the clock, leaving joints short of the pose.
+        assert abs(reading.position - REST_POSE[joint.name]) <= 1
         assert reading.torque is (joint.name == "gripper")
     last = sim.read_events()[-1]
     assert (last.kind, last.text) == (
