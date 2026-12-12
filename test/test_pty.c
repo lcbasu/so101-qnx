@@ -11,6 +11,7 @@
 
 #include <signal.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 
 #define TEST_BAUD 115200u
@@ -121,6 +122,23 @@ TEST(silent_servo_times_out_for_real)
 	stop_sim();
 }
 
+/* Regression: the tools' default 1 Mbaud was refused on macOS, so
+ * `scs-ping <sim-bus pty> 1` failed with "baud 1000000 is not supported". */
+TEST(factory_baud_opens_where_termios_can_say_it)
+{
+#if defined(__APPLE__) || defined(__QNXNTO__) || defined(B1000000)
+	struct scs_posix_port pp;
+	struct scs_bus bus;
+	CHECK_EQ_INT(start_sim(false), 0);
+	CHECK_EQ_INT(scs_posix_open(&pp, pty.path, 1000000u), SCS_OK);
+	scs_bus_init(&bus, scs_posix_port(&pp), NULL);
+	bus.cfg.reply_timeout_us = 50000;
+	CHECK_EQ_INT(scs_bus_ping(&bus, 1, NULL), SCS_OK);
+	scs_posix_close(&pp);
+	stop_sim();
+#endif
+}
+
 int main(void)
 {
 	RUN(ping_and_sync_read_over_a_pty);
@@ -129,5 +147,6 @@ int main(void)
 	stop_sim();
 	RUN(silent_servo_times_out_for_real);
 	stop_sim();
+	RUN(factory_baud_opens_where_termios_can_say_it);
 	return test_report();
 }

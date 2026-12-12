@@ -18,7 +18,8 @@ struct baud_map {
 };
 
 /* Rates every termios names. 1 Mbaud (the STS3215 factory rate) is an
- * extension: QNX takes the rate itself as speed_t, Linux names B1000000. */
+ * extension: QNX and macOS take the rate itself as speed_t, Linux names
+ * B1000000. */
 static int baud_to_speed(uint32_t baud, speed_t *out)
 {
 	static const struct baud_map map[] = {
@@ -31,7 +32,7 @@ static int baud_to_speed(uint32_t baud, speed_t *out)
 			return SCS_OK;
 		}
 	}
-#if defined(__QNXNTO__)
+#if defined(__QNXNTO__) || defined(__APPLE__)
 	*out = (speed_t)baud;
 	return SCS_OK;
 #elif defined(B1000000)
