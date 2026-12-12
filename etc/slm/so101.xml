@@ -1,0 +1,34 @@
+<!--
+  SLM configuration for so101-qnx: the Pi 5 UART, the driver, the bridge.
+  SLM restarts devs-scsbus if it dies; the driver reads every servo before
+  writing anything, so a restart never moves the arm.
+  The devc-serpl011 address and IRQ come from the Pi 5 BSP: check them
+  against your BSP's build file (VERIFY.md).
+-->
+<SLM:system>
+
+  <SLM:component name="devc-serpl011">
+    <SLM:command>devc-serpl011</SLM:command>
+    <SLM:args>-b1000000 -F -u1 0x1f00030000,153</SLM:args>
+    <SLM:waitfor wait="pathname">/dev/ser1</SLM:waitfor>
+  </SLM:component>
+
+  <SLM:component name="devs-scsbus">
+    <SLM:command>/usr/sbin/devs-scsbus</SLM:command>
+    <SLM:args>-d /dev/ser1 -p 2000 -P 50</SLM:args>
+    <SLM:secpol_type>so101_drv_t</SLM:secpol_type>
+    <SLM:depend>devc-serpl011</SLM:depend>
+    <SLM:waitfor wait="pathname">/dev/so101/status</SLM:waitfor>
+    <SLM:restart restart_count="5" restart_period="60000">on_failure</SLM:restart>
+  </SLM:component>
+
+  <SLM:component name="scsbus-bridge">
+    <SLM:command>/usr/bin/python3</SLM:command>
+    <SLM:args>-m so101_bridge -l 6101 -w 8101 --root /dev/so101</SLM:args>
+    <SLM:envvar>PYTHONPATH=/opt/so101/bridge</SLM:envvar>
+    <SLM:secpol_type>so101_ai_t</SLM:secpol_type>
+    <SLM:depend>devs-scsbus</SLM:depend>
+    <SLM:restart restart_count="5" restart_period="60000">on_failure</SLM:restart>
+  </SLM:component>
+
+</SLM:system>
