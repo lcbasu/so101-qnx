@@ -211,7 +211,8 @@ def test_screen_21_uses_the_drivers_own_restart_time_when_the_poller_missed_the_
     rig.sample()
     view = rig.view()
     assert view["screen"] == "recovered"
-    assert view["banner"]["title"].startswith("Driver back in 290 ms.")  # the driver's own "attached in" figure
+    # 290 ms is the driver's own "attached in" figure from its start event
+    assert view["banner"]["title"].startswith("Driver back in 290 ms.")
     assert "within one" not in view["banner"]["title"]
 
 
