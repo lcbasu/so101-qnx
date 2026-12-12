@@ -163,6 +163,23 @@ TEST(conf_rejects_mistakes_with_line_numbers)
 	CHECK(!failed);
 }
 
+/* Regression guard: the file the image ships must always parse. */
+TEST(conf_shipped_file_parses)
+{
+	struct so101_limits lim[SO101_NJOINT];
+	char text[4096], err[160] = "";
+	size_t n;
+	FILE *f = fopen("etc/so101/limits.conf", "r");
+	CHECK(f != NULL); /* run from the repo root, as make test does */
+	n = fread(text, 1, sizeof text, f);
+	fclose(f);
+	CHECK(n > 0 && n < sizeof text);
+	CHECK_EQ_INT(so101_conf_parse(text, n, lim, err, sizeof err), 0);
+	CHECK_EQ_INT(lim[2].min, 1024); /* matches the codelab's cat output */
+	CHECK_EQ_INT(lim[2].max, 3010);
+	CHECK(lim[5].rest_torque);
+}
+
 int main(void)
 {
 	RUN(events_format_oldest_first);
@@ -174,5 +191,6 @@ int main(void)
 	RUN(stats_window_slides);
 	RUN(conf_parses_every_joint);
 	RUN(conf_rejects_mistakes_with_line_numbers);
+	RUN(conf_shipped_file_parses);
 	return test_report();
 }
