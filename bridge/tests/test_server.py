@@ -1,6 +1,7 @@
 """The TCP session end to end over a socketpair: no network, a fake clock, inline I/O."""
 
 import asyncio
+import contextlib
 import errno
 import socket
 
@@ -134,6 +135,42 @@ def test_disconnect_closes_every_goal_fd(tmp_path):
         assert ops.open_for_writing() == []
 
     asyncio.run(scenario())
+
+
+class SwallowsCancelIo(InlineIo):
+    """Python 3.9's wait_for: a cancel that lands as the call finishes is swallowed."""
+
+    async def run(self, fn, *args):
+        result = fn(*args)
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.sleep(0.1)  # the session ends while this call is in flight
+        return result
+
+
+def test_session_ends_even_if_a_cancel_is_swallowed():
+    """Regression: on Python 3.9 the session hung after a quick ping-and-close, and every
+    later client was refused as "one client at a time"."""
+    harness = sim_harness()
+    harness.io = SwallowsCancelIo()
+    harness.server = BridgeServer(
+        harness.store,
+        harness.monitor,
+        ServoBus(harness.lines.append),
+        harness.io,
+        harness.clock,
+        harness.lines.append,
+    )
+
+    async def scenario():
+        await harness.sample()
+        for _ in range(3):
+            session, reader, writer = await harness.connect()
+            await ask(reader, writer, encode_instruction(1, Instruction.PING), STATUS_LEN)
+            await hang_up(session, writer)
+            assert harness.server.active_peer is None
+
+    asyncio.run(scenario())
+    assert not any("refused" in line for line in harness.lines)
 
 
 def test_one_client_at_a_time():

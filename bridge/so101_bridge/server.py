@@ -99,14 +99,19 @@ class BridgeServer:
         tune_socket(writer)
         link = GoalLink(self._store, self._clock, self._log)
         wake = asyncio.Event()
+        stop = asyncio.Event()
         self._monitor.client_connected(peer, self._clock.epoch_ms())
         self._log(f"scsbus-bridge: {peer} connected")
-        flusher = asyncio.ensure_future(self._flush_forever(link, wake))
+        flusher = asyncio.ensure_future(self._flush_forever(link, wake, stop))
         reason = CLOSED
         try:
             wake.set()
             reason = await self._serve(reader, writer, link, wake)
         finally:
+            # Python 3.9's wait_for can swallow a cancel that lands as an I/O call
+            # finishes, so the flusher also stops on its own when told to.
+            stop.set()
+            wake.set()
             flusher.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await flusher
@@ -198,13 +203,20 @@ class BridgeServer:
         except (OSError, IoTimeout) as err:
             self._log(f"scsbus-bridge: calibration not saved to {path}: {err}")
 
-    async def _flush_forever(self, link: GoalLink, wake: asyncio.Event) -> None:
+    async def _flush_forever(
+        self,
+        link: GoalLink,
+        wake: asyncio.Event,
+        stop: asyncio.Event,
+    ) -> None:
         """Write goals as they arrive; while the driver is away, retry on the backoff clock."""
-        while True:
+        while not stop.is_set():
             if link.is_down:
-                await asyncio.sleep(link.retry_in_ms() / MS_PER_S)
+                await _wait(stop, link.retry_in_ms() / MS_PER_S)
             else:
                 await wake.wait()
+            if stop.is_set():
+                return
             wake.clear()
             try:
                 await self._io.run(link.flush)
