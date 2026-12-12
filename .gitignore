@@ -1,0 +1,24 @@
+# Host build output
+/build/
+# QNX build output
+/src/build-*/
+*.o
+*.d
+*.bin
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+# Local environment and secrets never belong in the repo
+.env
+.env.*
+# Agent files
+CLAUDE.md
+AGENTS.md
+.claude/
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
