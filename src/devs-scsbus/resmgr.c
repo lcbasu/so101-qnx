@@ -365,7 +365,7 @@ static int write_id(struct so101_drv *d, int j, const char *buf, size_t n)
 {
 	int32_t id;
 
-	if (!so101_parse_i32(buf, n, &id) || id < 1 || id > SCS_MAX_ID)
+	if (!so101_parse_i32(buf, n, &id) || id < 1 || id > (int32_t)SCS_MAX_ID)
 		return EINVAL;
 	return drv_eeprom_set_id(d, j, (uint8_t)id);
 }

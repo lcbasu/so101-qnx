@@ -33,8 +33,8 @@
 
 #define PERIOD_MIN_US 500u
 #define PERIOD_MAX_US 100000u
-#define PRIO_MIN 1
-#define PRIO_MAX 254
+#define LOOP_PRIO_MIN 1
+#define LOOP_PRIO_MAX 254
 #define LIMITS_MAX 4096
 #define ERR_MAX 160
 #define EXIT_USAGE 2
@@ -95,7 +95,7 @@ static int parse_args(int argc, char **argv, struct drv_opts *o)
 			o->period_us = (uint32_t)v;
 			break;
 		case 'P':
-			if (number(optarg, PRIO_MIN, PRIO_MAX, &v))
+			if (number(optarg, LOOP_PRIO_MIN, LOOP_PRIO_MAX, &v))
 				return -1;
 			o->prio = (int)v;
 			break;

@@ -15,16 +15,22 @@
 #ifndef DEVS_SCSBUS_DRIVER_H
 #define DEVS_SCSBUS_DRIVER_H
 
+/* Our node and OCB types, named before any QNX header: <sys/resmgr.h>
+ * (pulled in by <sys/dispatch.h>) makes RESMGR_HANDLE_T and RESMGR_OCB_T
+ * void unless they are already defined, so define all four, and include
+ * <sys/iofunc.h> first. */
 struct so101_node;
 struct so101_ocb;
 #define IOFUNC_ATTR_T struct so101_node
 #define IOFUNC_OCB_T struct so101_ocb
+#define RESMGR_HANDLE_T struct so101_node
+#define RESMGR_OCB_T struct so101_ocb
 
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <sys/dispatch.h>
 #include <sys/iofunc.h>
+#include <sys/dispatch.h>
 
 #include "scs_bus.h"
 #include "so101_ctl.h"
