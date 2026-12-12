@@ -103,6 +103,7 @@ struct so101_ctl {
 	int32_t target[SO101_NJOINT];
 	struct so101_slew slew[SO101_NJOINT];
 	bool torque[SO101_NJOINT];
+	bool torque_known[SO101_NJOINT]; /* false: missing at start, unread */
 	bool pending_torque[SO101_NJOINT];
 	struct so101_obs obs; /* last good value per joint */
 	uint32_t misses[SO101_NJOINT];

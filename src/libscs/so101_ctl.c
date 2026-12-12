@@ -92,6 +92,7 @@ void so101_ctl_start(struct so101_ctl *ctl, const struct so101_obs *present,
 	ctl->obs = *present;
 	for (int j = 0; j < SO101_NJOINT; j++) {
 		ctl->torque[j] = torque_on[j];
+		ctl->torque_known[j] = present->ok[j];
 		if (!present->ok[j]) {
 			/* Unknown position: never command it until it answers. */
 			ctl->faulted[j] = true;
@@ -158,6 +159,22 @@ void so101_ctl_plan(struct so101_ctl *ctl, uint64_t now_us,
 	}
 }
 
+/*
+ * A servo that was silent at start comes back: its torque register was
+ * never read. Give it the torque the mode wants, set in place: the same
+ * cycle writes goal = where it is first, then torque enable, so it cannot
+ * move. Without this it would stay torque "off" in our books and every goal
+ * for it would be dropped for the life of the driver.
+ */
+static void adopt_torque(struct so101_ctl *ctl, int j)
+{
+	bool want = ctl->mode != SO101_MODE_REST || ctl->cfg.lim[j].rest_torque;
+
+	ctl->torque_known[j] = true;
+	ctl->torque[j] = want;
+	ctl->pending_torque[j] = true;
+}
+
 /* Fold one observation into fault tracking and the last-good values. */
 static void observe(struct so101_ctl *ctl, const struct so101_obs *obs,
 		    struct so101_cmd *cmd)
@@ -178,6 +195,8 @@ static void observe(struct so101_ctl *ctl, const struct so101_obs *obs,
 				ctl->target[j] = so101_clamp(&ctl->cfg.lim[j],
 							     obs->pos[j], NULL);
 				cmd->recovered_mask |= 1u << j;
+				if (!ctl->torque_known[j])
+					adopt_torque(ctl, j);
 			}
 			continue;
 		}

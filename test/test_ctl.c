@@ -263,6 +263,55 @@ TEST(missing_at_start_is_never_commanded)
 	CHECK(!cmd.write[4]);
 }
 
+/* Regression: a servo silent at start was never commanded again after it
+ * answered, because its torque was never read and stayed "off". */
+TEST(missing_at_start_is_energised_in_place_when_it_answers)
+{
+	struct so101_ctl_cfg cfg;
+	struct so101_start_report rep;
+	struct so101_cmd cmd;
+	bool torque[SO101_NJOINT] = { true, true, true, false, true, true };
+	cfg_default(&cfg);
+	so101_ctl_init(&ctl, &cfg);
+	obs_present();
+	obs.ok[3] = false;
+	now = T0;
+	so101_ctl_start(&ctl, &obs, torque, NULL, now, MONO0, &rep);
+	cycle(&cmd);
+	CHECK(!cmd.write[3]);
+	CHECK(!cmd.set_torque[3]);
+	obs.ok[3] = true;
+	obs.pos[3] = 2600;
+	cycle(&cmd);
+	CHECK(cmd.recovered_mask & (1u << 3));
+	CHECK_EQ_INT(ctl.mode, SO101_MODE_LIVE);
+	CHECK(cmd.write[3]);
+	CHECK_EQ_INT(cmd.goal[3], 2600); /* goal = where it is, then torque */
+	CHECK(cmd.set_torque[3]);
+	CHECK(cmd.torque[3]);
+	so101_ctl_set_goal(&ctl, 3, 2700, now, NULL);
+	cycles(100, &cmd);
+	CHECK_EQ_INT(obs.pos[3], 2700);
+}
+
+/* A known torque-off joint that faults and comes back stays off. */
+TEST(recovered_servo_keeps_its_known_torque)
+{
+	struct so101_start_report rep;
+	struct so101_cmd cmd;
+	start(NULL, &rep);
+	so101_ctl_set_torque(&ctl, 1, false);
+	cycle(&cmd);
+	obs.ok[1] = false;
+	cycles(3, &cmd);
+	CHECK(ctl.faulted[1]);
+	obs.ok[1] = true;
+	cycles(60, &cmd);
+	CHECK(!ctl.faulted[1]);
+	CHECK(!cmd.write[1]);
+	CHECK(!cmd.set_torque[1]);
+}
+
 TEST(session_close_eases_to_rest_then_drops_torque)
 {
 	struct so101_start_report rep;
@@ -462,6 +511,8 @@ int main(void)
 	RUN(faulted_servo_is_probed_every_100_ms);
 	RUN(recovered_servo_resumes_from_where_it_is);
 	RUN(missing_at_start_is_never_commanded);
+	RUN(missing_at_start_is_energised_in_place_when_it_answers);
+	RUN(recovered_servo_keeps_its_known_torque);
 	RUN(session_close_eases_to_rest_then_drops_torque);
 	RUN(echo_one_shot_does_not_trigger_rest);
 	RUN(rest_waits_for_the_last_writer);
