@@ -5,13 +5,7 @@ import pytest
 from fakes import RecordingOps, make_tree
 
 from so101_bridge.contract import ContractError, Limits
-from so101_bridge.store import (
-    DriverGone,
-    FsJointStore,
-    StoreError,
-    WriteRefused,
-    store_error,
-)
+from so101_bridge.store import DriverGone, FsJointStore, StoreError, WriteRefused, store_error
 
 
 def test_reads_every_file_of_the_contract(tmp_path):

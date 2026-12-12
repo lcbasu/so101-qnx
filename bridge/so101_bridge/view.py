@@ -18,21 +18,17 @@ from dataclasses import dataclass
 from typing import Any
 
 from .contract import JOINT_BY_ID, JOINTS, Event, Status, Timing, format_angle, ticks_to_degrees
-from .monitor import Monitor
+from .monitor import ELBOW_WINDOW_MS, PERIOD_WINDOW_MS, Monitor
+from .poller import FAST_PERIOD_MS
 from .screen import Kind, Screen
 
 EVENT_ROWS = 3
-ELBOW = "elbow_flex"
-ELBOW_WINDOW_S = 3.0
-PERIOD_WINDOW_S = 60.0
 PERIOD_LINE_US = 40.0
 MS_PER_S = 1000.0
 US_PER_MS = 1000.0
 US_PER_S = 1_000_000.0
 SECONDS_PER_HOUR = 3600
 SECONDS_PER_MINUTE = 60
-SAMPLE_MS = 10  # the poller's period, the resolution of the measured restart gap
-DASH = "—"
 TITLE = "so101 console"
 HOLDING = "Other joints are holding; new goals are paused."
 RIGHTS_LABEL = {"goals": "goals only", "all": "all", "read": "read only"}
@@ -201,7 +197,7 @@ def _restart_banner(screen: Screen, mono_ms: float, to_struct: StructTime) -> di
 def _recovered_banner(screen: Screen, events: tuple[Event, ...]) -> dict[str, str]:
     start = _latest_start(events)
     if screen.gap_ms is None:
-        back = f"Driver back (it restarted within one {SAMPLE_MS} ms sample)."
+        back = f"Driver back (it restarted within one {FAST_PERIOD_MS:g} ms sample)."
     else:
         back = f"Driver back in {screen.gap_ms} ms."
     jump = None if start is None else _JUMP.search(start.text)
@@ -334,7 +330,7 @@ def _joints(monitor: Monitor) -> list[dict[str, Any]]:
 
 
 def _elbow(monitor: Monitor, mono_ms: float) -> dict[str, Any]:
-    start_ms = mono_ms - ELBOW_WINDOW_S * MS_PER_S
+    start_ms = mono_ms - ELBOW_WINDOW_MS
     points = [
         [round((at_ms - start_ms) / MS_PER_S, 3), ticks]
         for at_ms, ticks in monitor.elbow
@@ -357,7 +353,8 @@ def _elbow(monitor: Monitor, mono_ms: float) -> dict[str, Any]:
         start = _latest_start(monitor.events)
         found = None if start is None else _JUMP.search(start.text)
         jump = None if found is None else f"so101-qnx: {found.group(1)} ticks"
-    return {"window_s": ELBOW_WINDOW_S, "points": points, "gaps": gaps, "jump": jump}
+    window_s = ELBOW_WINDOW_MS / MS_PER_S
+    return {"window_s": window_s, "points": points, "gaps": gaps, "jump": jump}
 
 
 def _timing(timing: Timing | None, info: ConsoleInfo) -> dict[str, Any] | None:
@@ -383,7 +380,7 @@ def _timing(timing: Timing | None, info: ConsoleInfo) -> dict[str, Any] | None:
 
 
 def _period(monitor: Monitor, mono_ms: float) -> dict[str, Any]:
-    start_ms = mono_ms - PERIOD_WINDOW_S * MS_PER_S
+    start_ms = mono_ms - PERIOD_WINDOW_MS
     points = [
         [round((at_ms - start_ms) / MS_PER_S, 2), err_us]
         for at_ms, err_us in monitor.period
@@ -397,7 +394,8 @@ def _period(monitor: Monitor, mono_ms: float) -> dict[str, Any]:
             ["p99", f"{timing.rtt_p99_us / US_PER_MS:.2f} ms"],
             ["CRC errors", str(timing.crc_err)],
         ]
-    return {"window_s": PERIOD_WINDOW_S, "line_us": PERIOD_LINE_US, "points": points, "kv": kv}
+    window_s = PERIOD_WINDOW_MS / MS_PER_S
+    return {"window_s": window_s, "line_us": PERIOD_LINE_US, "points": points, "kv": kv}
 
 
 def _events(monitor: Monitor, to_struct: StructTime) -> list[dict[str, str]]:
@@ -418,4 +416,3 @@ def _event_tone(event: Event) -> str:
     if event.kind == "client":
         return "warn" if "closed" in event.text else "ok"
     return _EVENT_TONES.get(event.kind, "neutral")
-

@@ -176,7 +176,6 @@ class SimJointStore:
         self._hist = _histogram()
         self._add_event(now, "start", f"devs-scsbus pid {self._pid} attached /dev/so101, 6 servos")
 
-
     @property
     def pid(self) -> int:
         return self._pid
@@ -211,7 +210,6 @@ class SimJointStore:
             self._generation += 1
             self._writers.clear()
             self._ramp = None
-
 
     def path(self, joint: str, leaf: str) -> str:
         return f"{self.root}/{joint}/{leaf}"
@@ -304,7 +302,6 @@ class SimJointStore:
             self._add_event(now, "client", f"{BRIDGE_NAME} opened {len(JOINTS)} joints")
             return writer
 
-
     def _write_goal(self, writer: _SimGoalWriter, joint: str, ticks: int) -> None:
         path = self.path(joint, "goal")
         with self._lock:
@@ -340,7 +337,6 @@ class SimJointStore:
             self._ramp = _Ramp(now, {n: s.position for n, s in self._joints.items()})
             text = f"{BRIDGE_NAME} closed (pid {self._bridge_pid}) · ramp to rest 1500 ms"
             self._add_event(now, "client", text)
-
 
     def _joint_name(self, servo_id: int) -> str:
         joint = JOINT_BY_ID.get(servo_id)
