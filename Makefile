@@ -7,7 +7,8 @@
 #   make test        build and run every C test
 #   make sanitize    the same under AddressSanitizer + UBSan
 #   make tools       sim-bus, scs-ping, scs-read, scsbus-stat for the host
-#   make lint        cppcheck over the C sources
+#   make lint        cppcheck over the portable C sources (the QNX glue in
+#                    src/devs-scsbus needs SDP headers; qcc checks it)
 
 CC ?= cc
 BUILD ?= build
@@ -62,7 +63,7 @@ sanitize:
 lint:
 	cppcheck --error-exitcode=1 --enable=warning,performance,portability \
 		--inline-suppr --std=c11 --quiet -Isrc/libscs -Isrc/simbus \
-		src test
+		-Isrc/tools src/libscs src/simbus src/tools test
 
 clean:
 	rm -rf build build-san
