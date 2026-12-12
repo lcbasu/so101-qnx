@@ -2,9 +2,26 @@
 
 The QNX glue (`src/devs-scsbus/`) was written against the QNX 8.0
 documentation and has not yet been compiled with `qcc` or run on a Pi 5.
-Everything portable (`src/libscs`, `src/simbus`, `src/tools`, `bridge/`) is
-covered by CI on Linux and macOS. Work down this list on the first boot;
-each line names where the assumption lives.
+CI type-checks it (`make qnx-check`, gcc, clang and macOS, `-Werror`) and
+runs cppcheck over it against declaration-only stand-ins for the SDP headers
+in `test/qnx-stub/`; that proves the driver is consistent C, not that it
+matches the real SDK. Everything portable (`src/libscs`, `src/simbus`,
+`src/tools`, `bridge/`) is built, tested, sanitized and linted by CI on
+Linux and macOS. Work down this list on the first boot; each line names
+where the assumption lives.
+
+## On the Pi, in order
+
+1. `make -C src TARGET=aarch64le` with SDP 8.0 sourced: zero warnings (Q1). Any error is a stand-in that differs from the SDK; fix the driver, then the stand-in.
+2. Boot the image; `pidin -p devs-scsbus`; `ls /dev/so101 /dev/so101/elbow_flex` lists 4 + 6 dirs and 7 files each (R6).
+3. One servo on the bench: `scs-ping /dev/ser1 1`, `scs-read /dev/ser1 1 0x38 2` (L2, L3, B1, B3, B6).
+4. `cat /dev/so101/status`, `echo 2400 > /dev/so101/elbow_flex/goal`, `cat .../position` (R5, R7, B1).
+5. `scsbus-stat -t 10`: p99 under 40 us, `missed 0` (T1, T2).
+6. Pull servo 4's cable mid-motion: `slog2info -b devs-scsbus` shows the fault; reconnect: it holds where it is, then follows goals (B4, and the torque-adopt path in `so101_ctl.c`).
+7. `slay -s KILL devs-scsbus` mid-motion, 50 times with a camera on the elbow: SLM restarts it, 0 ticks of jump (L1, B7).
+8. Start LeRobot through `socat` and the bridge; Ctrl-C it: rest pose in 1.5 s, torque off except the gripper (R3, T7).
+9. Load the policy; as `so101_ai_t`, `echo 5 > /dev/so101/elbow_flex/id` is refused and goals still work (S1-S6).
+10. Over the real network, bridge round trip p99 well under 34 ms (N1).
 
 Confidence: **checked** = confirmed in the QNX 8.0 docs while writing;
 **likely** = matches QNX 7.x/8.0 examples from memory; **unknown** = must be
@@ -15,7 +32,8 @@ tried.
 | # | Assumption | Where | Confidence |
 |---|---|---|---|
 | R1 | `dispatch_create_channel(-1, DISPATCH_FLAG_NOLOCK)` exists in 8.0 and is safe with one dispatch thread | resmgr.c | likely |
-| R2 | Defining `IOFUNC_ATTR_T` / `IOFUNC_OCB_T` before `<sys/iofunc.h>` makes `RESMGR_HANDLE_T` / `RESMGR_OCB_T` our structs, and `iofunc_ocb_t.attr` is `IOFUNC_ATTR_T *` | driver.h | likely |
+| Q1 | `qcc` accepts what `make qnx-check` accepts: the stand-ins give `iofunc_open`/`iofunc_ocb_attach`/`iofunc_*_verify`/`iofunc_close_ocb_default` `iofunc_attr_t *` and `iofunc_ocb_t *` parameters (the driver passes `&node->attr`, `&ocb->hdr`), and `secpol_*` the shapes perm.c uses | test/qnx-stub, src/devs-scsbus | unknown |
+| R2 | `iofunc_ocb_t.attr` is `IOFUNC_ATTR_T *`; driver.h now defines `RESMGR_HANDLE_T` / `RESMGR_OCB_T` itself and includes `<sys/iofunc.h>` before `<sys/dispatch.h>` (the old order made them `void` and failed the stub build) | driver.h | likely |
 | R3 | `iofunc_open()` then `iofunc_ocb_attach()` with a caller-allocated OCB; `iofunc_close_ocb_default()` frees it through `mount->funcs->ocb_free` | resmgr.c | likely |
 | R4 | `resmgr_msgget()` is the 8.0 name for reading write data (else `resmgr_msgread()`) | resmgr.c | unknown |
 | R5 | `pread()` arrives as `_IO_XTYPE_OFFSET` with `struct _xtype_offset` after `msg->i`; `pwrite()` likewise | resmgr.c | likely |
@@ -67,6 +85,13 @@ tried.
 | B5 | After an id write, the status reply may come from the new id | src/devs-scsbus/loop.c | unknown (the code verifies with a ping) |
 | B6 | Whether the bus HAT echoes TX into RX; if it does, run the driver with `-e` | src/libscs/scs_bus.c | unknown |
 | B7 | A torque-on servo holds its last goal with no further packets (the basis of the no-jump restart) | design | likely |
+
+## Network and LeRobot
+
+| # | Assumption | Where | Confidence |
+|---|---|---|---|
+| N1 | LeRobot's Feetech SDK waits about 34 ms for a reply and does not purge input before the next request, so one bridge reply later than that shifts every later reply by one (seen on a loaded Mac: a bare asyncio echo server had a p99.9 of 37 ms). Measure the round trip through `socat` over Wi-Fi and Ethernet; check whether LeRobot clears the port before each transaction | bridge/so101_bridge/server.py | unknown |
+| N2 | A sync read with one silent servo: the SDK stops at the silent id, so later ids' replies arrive after it gave up (same as on a real bus) | bridge/so101_bridge/bus.py | likely |
 
 ## Not yet measured
 

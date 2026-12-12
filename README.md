@@ -97,6 +97,7 @@ noise.
 ```sh
 make test                       # protocol, control core, 50-kill restart test, pty integration
 make sanitize                   # the same under ASan + UBSan
+make qnx-check                  # type-check src/devs-scsbus against SDP header stand-ins
 python3 -m pip install pytest   # once
 python3 -m pytest bridge/tests  # the LeRobot bridge and console
 
@@ -105,6 +106,9 @@ bridge/scsbus-bridge --sim -w 8101   # console with a simulated arm: http://loca
 
 In `--sim` mode `kill -USR1 <pid>` restarts the simulated driver and
 `kill -USR2 <pid>` silences servo 4, so every console state can be seen.
+`bridge/examples/drive_sim.py` walks all of them with Feetech's own SDK, the
+one LeRobot uses (`uv run --no-project --with feetech-servo-sdk --with pyserial
+python bridge/examples/drive_sim.py --bridge-pid <pid>`).
 
 To run the real driver with no arm (on a QNX target or in QEMU):
 `sim-bus -l /tmp/so101-bus &` then
