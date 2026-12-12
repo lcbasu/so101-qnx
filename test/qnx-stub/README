@@ -1,0 +1,8 @@
+Host stand-ins for the QNX 8.0 headers that src/devs-scsbus uses, so
+`make qnx-check` can type-check the resource manager on Linux and macOS
+without the SDP. Declarations only: nothing here links or runs.
+
+They are written from the QNX documentation and the driver's own calls,
+not copied from the SDP, so a clean qnx-check proves the driver is
+self-consistent C, not that it matches the real SDK. qcc on the target is
+the final word; see VERIFY.md (Q1).

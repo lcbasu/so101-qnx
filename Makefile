@@ -7,8 +7,10 @@
 #   make test        build and run every C test
 #   make sanitize    the same under AddressSanitizer + UBSan
 #   make tools       sim-bus, scs-ping, scs-read, scsbus-stat for the host
-#   make lint        cppcheck over the portable C sources (the QNX glue in
-#                    src/devs-scsbus needs SDP headers; qcc checks it)
+#   make lint        cppcheck over all C, the driver with the stand-ins
+#   make qnx-check   type-check the QNX resource manager (src/devs-scsbus)
+#                    against host stand-ins for the SDP headers
+#                    (test/qnx-stub); qcc on a target is still the final word
 
 CC ?= cc
 BUILD ?= build
@@ -26,7 +28,9 @@ TESTS := $(patsubst test/%.c,$(BUILD)/bin/%,$(wildcard test/test_*.c))
 TOOLS := $(BUILD)/sim-bus $(BUILD)/scs-ping $(BUILD)/scs-read \
 	$(BUILD)/scsbus-stat
 
-.PHONY: all test sanitize tools lint clean
+.PHONY: all test sanitize tools lint qnx-check clean
+# Keep objects make treats as intermediate, so a rerun rebuilds nothing.
+.SECONDARY:
 all: $(TESTS) $(TOOLS)
 
 $(BUILD)/%.o: %.c
@@ -64,6 +68,18 @@ lint:
 	cppcheck --error-exitcode=1 --enable=warning,performance,portability \
 		--inline-suppr --std=c11 --quiet -Isrc/libscs -Isrc/simbus \
 		-Isrc/tools src/libscs src/simbus src/tools test
+	cppcheck --error-exitcode=1 --enable=warning,performance,portability \
+		--inline-suppr --std=c11 --quiet -Itest/qnx-stub -Isrc/libscs \
+		src/devs-scsbus
+
+QNX_STUB_CFLAGS := -std=gnu11 -D_GNU_SOURCE -D_DARWIN_C_SOURCE $(WARN) \
+	-Itest/qnx-stub -Isrc/devs-scsbus $(INCLUDES)
+
+qnx-check:
+	@set -e; for f in src/devs-scsbus/*.c; do \
+		echo "qnx-check $$f"; \
+		$(CC) $(QNX_STUB_CFLAGS) -fsyntax-only $$f; \
+	done
 
 clean:
 	rm -rf build build-san

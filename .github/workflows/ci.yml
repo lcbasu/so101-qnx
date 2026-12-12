@@ -44,6 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - run: make CC=${{ matrix.cc }} test
+      - run: make CC=${{ matrix.cc }} qnx-check
 
   c-sanitize:
     runs-on: ubuntu-latest
