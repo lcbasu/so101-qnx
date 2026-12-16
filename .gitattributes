@@ -1,4 +1,2 @@
 * text=auto eol=lf
-# Packet fixtures are byte-exact: never convert line endings.
-test/fixtures/** -text
 *.svg text

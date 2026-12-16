@@ -1,5 +1,6 @@
 # Host build output
 /build/
+/build-san/
 # QNX build output
 /src/build-*/
 *.o

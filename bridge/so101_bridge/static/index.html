@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>so101 console</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div class="dash">
+  <header class="d-top">
+    <span class="wm">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 20.5h16" stroke="#16191C" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M8 18 L10.5 7.5 L19 10.5" stroke="#E4572E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="10.5" cy="7.5" r="1.7" fill="#F6F4EF" stroke="#16191C" stroke-width="1.3"/>
+        <circle cx="8" cy="18" r="1.7" fill="#F6F4EF" stroke="#16191C" stroke-width="1.3"/>
+      </svg>
+      <span>so101<i>-</i>qnx</span><span class="wm-sub">console</span>
+    </span>
+    <h1 class="sr-only">so101 console</h1>
+    <div class="d-meta">
+      <span id="m-host">—</span>
+      <span id="m-platform">—</span>
+      <span>devs-scsbus pid <b class="mono" id="m-pid">—</b></span>
+      <span id="m-up">up —</span>
+      <span id="m-sim" class="tag neutral" hidden>simulated arm · no hardware</span>
+    </div>
+    <span id="tag" class="tag neutral">Connecting</span>
+  </header>
+  <p id="announce" class="sr-only" aria-live="polite"></p>
+  <div id="banner" class="banner" hidden>
+    <svg class="ic" id="banner-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"></svg>
+    <div><b id="banner-title"></b><br><span id="banner-body"></span></div>
+  </div>
+
+  <main>
+    <section id="connecting" class="d-empty" aria-labelledby="h-waiting">
+      <div>
+        <h2 id="h-waiting" class="h-wait">Waiting for the arm</h2>
+        <p class="lede-sm">This page is served by the bridge on the Pi. It shows the driver's own files, nothing more.</p>
+        <ol class="steps" id="steps"></ol>
+      </div>
+      <div class="card ghost-pose">
+        <svg id="ghost" width="260" height="260" viewBox="0 0 400 400" role="img" aria-label="Arm outline; no position read yet"></svg>
+        <p class="mut small">Pose appears when the first sync-read lands.</p>
+      </div>
+    </section>
+
+    <div id="live" hidden>
+      <div class="d-grid">
+        <section class="card pose" aria-labelledby="h-pose">
+          <div class="ch"><h2 id="h-pose">Pose</h2><span class="mut">side view · live from /dev/so101/*/position</span></div>
+          <svg id="pose" width="250" height="250" viewBox="0 0 400 400" role="img" aria-label="Arm pose, side view"></svg>
+          <div class="clients">
+            <div class="ch"><h2>Clients</h2></div>
+            <div id="clients"></div>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="h-joints">
+          <div class="ch"><h2 id="h-joints">Joints</h2><span class="mut">ticks 0–4095 · 4096 = 360°</span></div>
+          <table class="jt">
+            <thead>
+              <tr>
+                <th scope="col">Joint</th>
+                <th scope="col" class="num">Present</th>
+                <th scope="col" class="num">Goal</th>
+                <th scope="col">Range · limits shaded · goal tick · present dot</th>
+                <th scope="col" class="num">Angle</th>
+                <th scope="col" class="num">Load</th>
+                <th scope="col" class="num">Temp</th>
+                <th scope="col" class="num">Torque</th>
+              </tr>
+            </thead>
+            <tbody id="joints"></tbody>
+          </table>
+          <div class="ch ch-gap"><h3>elbow_flex, last 3 s</h3><span class="mut">present position, ticks</span></div>
+          <svg id="elbow" class="chart" viewBox="0 0 760 150" width="100%" role="img" aria-label="elbow_flex present position over the last 3 seconds"></svg>
+        </section>
+      </div>
+      <div class="d-grid3">
+        <section class="card" aria-labelledby="h-timing">
+          <div class="ch"><h2 id="h-timing">Loop timing, our driver</h2><span class="mut" id="timing-sub">waiting for /dev/so101/timing</span></div>
+          <svg id="hist" class="chart" viewBox="0 0 520 170" width="100%" role="img" aria-label="Loop period error histogram from devs-scsbus"></svg>
+          <div class="kv" id="timing-kv"></div>
+        </section>
+        <section class="card" aria-labelledby="h-period">
+          <div class="ch"><h2 id="h-period">Period error, last 60 s</h2><span class="mut">worst cycle per second · dashed line = 40 µs</span></div>
+          <svg id="period" class="chart" viewBox="0 0 520 90" width="100%" role="img" aria-label="Worst loop period error per second, last 60 seconds"></svg>
+          <div class="kv" id="period-kv"></div>
+        </section>
+        <section class="card" aria-labelledby="h-events">
+          <div class="ch"><h2 id="h-events">Events</h2><span class="mut">/dev/so101/events · bridge</span></div>
+          <div class="ev" id="events"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

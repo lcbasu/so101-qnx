@@ -1,0 +1,110 @@
+{
+ "voice": "ElevenLabs Rachelle (G3Il95iGz0lclzMySk7L), eleven_v3",
+ "note": "line = captions; say = what the voice reads (spelled for pronunciation). Every console frame is from capture/session.json: scsbus-bridge --sim driven by bridge/examples/drive_sim.py.",
+ "scenes": [
+  {
+   "id": "hook",
+   "tag": "excited",
+   "line": "This is the SO-101, the open-source robot arm the LeRobot community builds and trains with AI.",
+   "say": "This is the S O one-oh-one, the open-source robot arm the Le Robot community builds, and trains with A I.",
+   "shows": "The console's own side-view schematic of the arm, moving with recorded poses; title."
+  },
+  {
+   "id": "problem",
+   "tag": "serious",
+   "line": "The code that moves its motors is usually a Python script on a laptop. When it crashes, nothing is in charge.",
+   "shows": "A script card on a laptop, a crash, the arm with nobody in charge."
+  },
+  {
+   "id": "qnx",
+   "tag": "confident",
+   "line": "QNX already runs in more than 275 million cars. This driver brings it to the arm, and turns every servo into a file.",
+   "say": "Q N X already runs in more than two hundred and seventy-five million cars. This driver brings it to the arm, and turns every servo into a file.",
+   "shows": "275M+ with its source (QNX, Counterpoint Research, Dec 2025); the /dev/so101 file tree from the contract; slot HW-1."
+  },
+  {
+   "id": "sim",
+   "tag": "warm",
+   "line": "A quick note: the Raspberry Pi and the arm are still on their way, so this cut drives a simulated arm, with the real console and real LeRobot packets.",
+   "say": "A quick note: the Raspberry Pi and the arm are still on their way, so this cut drives a simulated arm, with the real console, and real Le Robot packets.",
+   "shows": "What is real in this cut and what is simulated, plainly; the four hardware slots."
+  },
+  {
+   "id": "live",
+   "tag": "confident",
+   "line": "Feetech's own SDK, the one LeRobot uses, moves three joints. Every number on the console is read from the driver's files, served here by the simulator.",
+   "say": "Fee-tech's own S D K, the one Le Robot uses, moves three joints. Every number on the console is read from the driver's files, served here by the simulator.",
+   "shows": "The real console, live; drive_sim.py output; slot HW-2."
+  },
+  {
+   "id": "clamp",
+   "tag": "confident",
+   "line": "Ask the elbow for 4000, and the driver clamps it to its limit: 3010.",
+   "say": "Ask the elbow for four thousand, and the driver clamps it to its limit: three thousand and ten.",
+   "shows": "elbow_flex goal 4000 clamped to 3010, in the joint row and the event log."
+  },
+  {
+   "id": "refuse",
+   "tag": "calm",
+   "line": "Try to rewrite a servo's ID, and the write is refused. The AI gets the steering wheel, not the toolbox.",
+   "say": "Try to rewrite a servo's I D, and the write is refused. The A I gets the steering wheel, not the toolbox.",
+   "shows": "The refused event; the secpol rule that does this on QNX."
+  },
+  {
+   "id": "fault",
+   "tag": "calm",
+   "line": "If a servo stops answering, the other five hold still, new goals pause, and the fix is spelled out on screen.",
+   "shows": "Servo 4 not answering: red banner, stale row, the cable to check."
+  },
+  {
+   "id": "kill",
+   "tag": "excited",
+   "line": "Now, kill the driver, mid-motion. The servos hold their last goal. A new driver reads every joint before it writes, and carries on. Zero jump.",
+   "shows": "Restarting (amber), then recovered (green): new pid, largest joint jump 0 ticks; slot HW-3."
+  },
+  {
+   "id": "rest",
+   "tag": "warm",
+   "line": "And when the AI client goes away, the arm eases to a safe rest pose on its own. Nobody has to hit a stop button.",
+   "say": "And when the A I client goes away, the arm eases to a safe rest pose on its own. Nobody has to hit a stop button.",
+   "shows": "No client, resting: torque off on five joints, the gripper holds; slot HW-4."
+  },
+  {
+   "id": "trust",
+   "tag": "confident",
+   "line": "Every change runs a fifty-kill restart test, also under sanitizers, and every QNX fact still to check on the Pi is listed in the open.",
+   "say": "Every change runs a fifty-kill restart test, also under sanitizers, and every Q N X fact still to check on the Pi is listed in the open.",
+   "shows": "CI jobs from .github/workflows/ci.yml, test/test_restart.c KILLS 50, VERIFY.md sections."
+  },
+  {
+   "id": "close",
+   "tag": "excited",
+   "line": "so101-qnx. Open source, with a ten-step codelab to write your own QNX driver. Real arm footage is coming soon!",
+   "say": "S O one-oh-one Q N X. Open source, with a ten-step codelab to write your own Q N X driver. Real arm footage is coming soon!",
+   "shows": "Wordmark, github.com/lcbasu/so101-qnx, codelab/."
+  }
+ ],
+ "slots": {
+  "HW-1": {
+   "scene": "qnx (#qx-slot)",
+   "footage": "Pi 5 boots the QNX 8.0 image; ssh root@qnx-pi5.local ls /dev/so101",
+   "replaces": "dashed card under the file tree"
+  },
+  "HW-2": {
+   "scene": "live, clamp, refuse, fault (#c-slot)",
+   "footage": "real arm following LeRobot (leader + follower), elbow clamped at 3010, servo 4 cable pulled",
+   "replaces": "dashed card under the terminal"
+  },
+  "HW-3": {
+   "scene": "kill (#c-slot)",
+   "footage": "real arm mid-motion while `slay -s KILL devs-scsbus` runs; slog2info of the restart",
+   "replaces": "dashed card under the terminal"
+  },
+  "HW-4": {
+   "scene": "rest (#c-slot)",
+   "footage": "LeRobot Ctrl-C; arm eases to the rest pose, torque off except the gripper",
+   "replaces": "dashed card under the terminal"
+  },
+  "after_hardware": "Drop real Pi 5 timing (scsbus-stat, /dev/so101/timing) into the console recording, then remove the 'simulated' covers on the two timing cards and the sim lines."
+ }
+}

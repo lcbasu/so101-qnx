@@ -1,0 +1,25 @@
+# Security policy for so101-qnx (QNX 8.0 secpol). Compile with
+# secpolcompile and load at boot; see VERIFY.md for the parts to check
+# against your SDP before filming.
+#
+# The driver's types are checked by devs-scsbus itself
+# (secpol_check_permission, class so101), not by file modes.
+
+type so101_drv_t;    # devs-scsbus
+type so101_ai_t;     # scsbus-bridge: LeRobot or any AI policy
+type so101_setup_t;  # calibration and setup tools, an operator shell
+
+class so101 { read write_goal write_limits torque write_id };
+
+# The driver: attach /dev/so101, run its loop at a real-time priority,
+# lock its memory, receive messages from clients.
+allow so101_drv_t self:ability { pathspace public_channel priority mem_lock };
+allow_attach so101_drv_t /dev/so101;
+
+# The AI gets the steering wheel, not the toolbox: it may read every joint
+# and set goals (clamped to limits), never ids, limits or torque.
+allow so101_ai_t so101_drv_t:so101 { read write_goal };
+# no write_id, write_limits or torque for so101_ai_t
+
+# Setup tools may do everything.
+allow so101_setup_t so101_drv_t:so101 { read write_goal write_limits torque write_id };

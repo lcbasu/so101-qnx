@@ -1,0 +1,6 @@
+#!/bin/sh
+# scsbus-bridge: run the so101 bridge from a source checkout, e.g.
+#   scsbus-bridge -l 6101 -w 8101 --root /dev/so101
+#   scsbus-bridge --sim -w 8101
+here=$(cd "$(dirname "$0")" && pwd)
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m so101_bridge "$@"

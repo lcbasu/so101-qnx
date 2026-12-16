@@ -1,0 +1,25 @@
+# so101-qnx additions for the Raspberry Pi 5 QNX 8.0 image.
+#
+# Append this file to the BSP's build file (images/rpi5.build in
+# github.com/qnx/bsp_raspberrypi-bcm2712-rpi5), after building with
+# `make -C src TARGET=aarch64le`, then run mkifs from the repo root:
+#
+#   cat $BSP/images/rpi5.build buildfile/so101.build > ifs-rpi5.build
+#   mkifs ifs-rpi5.build ifs-rpi5.bin
+#
+# The BSP's startup script must run `slm /etc/slm/so101.xml` (or merge
+# etc/slm/so101.xml into its own SLM config) and load the compiled
+# secpol policy; see VERIFY.md.
+
+[perms=0755] /usr/sbin/devs-scsbus = src/build-aarch64le/devs-scsbus
+[perms=0755] /usr/bin/scs-ping = src/build-aarch64le/scs-ping
+[perms=0755] /usr/bin/scs-read = src/build-aarch64le/scs-read
+[perms=0755] /usr/bin/scsbus-stat = src/build-aarch64le/scsbus-stat
+[perms=0755] /usr/bin/sim-bus = src/build-aarch64le/sim-bus
+
+[perms=0644] /etc/so101/limits.conf = etc/so101/limits.conf
+[perms=0644] /etc/slm/so101.xml = etc/slm/so101.xml
+[perms=0644] /etc/secpol/so101.pol = etc/secpol/so101.pol
+
+# The bridge is pure Python 3 (stdlib only).
+[perms=0644] /opt/so101/bridge/so101_bridge = bridge/so101_bridge
